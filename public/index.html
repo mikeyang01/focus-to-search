@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>多站点搜索跳转</title>
+    <title>Focused Search Gateway</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&display=swap" rel="stylesheet">
@@ -48,6 +48,19 @@
         width: min(720px, 100%);
         display: grid;
         gap: 24px;
+      }
+
+      .lang-switch {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        border: 1px solid var(--stroke);
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.92);
+        color: var(--ink);
+        padding: 8px 10px;
+        font-size: 0.92rem;
+        font-family: inherit;
       }
 
       header {
@@ -228,45 +241,80 @@
     </style>
   </head>
   <body>
+    <select class="lang-switch" id="language-switch" aria-label="Language">
+      <option value="en">English</option>
+      <option value="zh">中文</option>
+    </select>
     <main class="shell">
       <header>
-        <h1>专注搜索入口</h1>
-        <p>无需推荐，直接输入关键词即可跳转到对应站点。</p>
+        <h1 id="title-text">Focused Search Gateway</h1>
+        <p id="subtitle-text">No feed, no recommendations. Just type and go.</p>
       </header>
       <section class="grid">
-        <div class="card zhihu">
-          <button class="close-btn" type="button" aria-label="移除">×</button>
-          <span class="chip">Zhihu</span>
-          <form data-target="https://www.zhihu.com/search?type=content&q=">
-            <input type="text" name="q" placeholder="输入关键词，去知乎" autocomplete="off" required>
-            <button type="submit">跳转知乎</button>
+        <div class="card youtube">
+          <button class="close-btn" type="button" aria-label="Remove">×</button>
+          <span class="chip">YouTube</span>
+          <form data-target="https://www.youtube.com/results?search_query=">
+            <input type="text" name="q" placeholder="Type keywords to search YouTube" autocomplete="off" required>
+            <button type="submit">Search YouTube</button>
           </form>
         </div>
         <div class="card bilibili">
-          <button class="close-btn" type="button" aria-label="移除">×</button>
+          <button class="close-btn" type="button" aria-label="Remove">×</button>
           <span class="chip">Bilibili</span>
           <form data-target="https://search.bilibili.com/all?keyword=">
-            <input type="text" name="q" placeholder="输入关键词，去B站" autocomplete="off" required>
-            <button type="submit">跳转B站</button>
+            <input type="text" name="q" placeholder="Type keywords to search Bilibili" autocomplete="off" required>
+            <button type="submit">Search Bilibili</button>
           </form>
         </div>
-        <div class="card youtube">
-          <button class="close-btn" type="button" aria-label="移除">×</button>
-          <span class="chip">YouTube</span>
-          <form data-target="https://www.youtube.com/results?search_query=">
-            <input type="text" name="q" placeholder="输入关键词，去YouTube" autocomplete="off" required>
-            <button type="submit">跳转YouTube</button>
+        <div class="card zhihu">
+          <button class="close-btn" type="button" aria-label="Remove">×</button>
+          <span class="chip">Zhihu</span>
+          <form data-target="https://www.zhihu.com/search?type=content&q=">
+            <input type="text" name="q" placeholder="Type keywords to search Zhihu" autocomplete="off" required>
+            <button type="submit">Search Zhihu</button>
           </form>
         </div>
       </section>
       <div class="adder">
-        <button type="button" id="add-search">+ 添加自定义搜索</button>
+        <button type="button" id="add-search">+ Add custom search</button>
       </div>
     </main>
-    <button class="reset-default" type="button" id="reset-default" aria-label="恢复默认">↺</button>
+    <button class="reset-default" type="button" id="reset-default" aria-label="Reset defaults">↺</button>
 
     <script>
       const STORAGE_KEY = "customSearchEngines";
+      const LANGUAGE_KEY = "focusSearchLanguage";
+      const copy = {
+        en: {
+          title: "Focused Search Gateway",
+          subtitle: "No feed, no recommendations. Just type and go.",
+          addSearch: "+ Add custom search",
+          remove: "Remove",
+          reset: "Reset defaults",
+          promptName: "Enter search engine name",
+          promptUrl: "Enter URL prefix (starting with https://)"
+        },
+        zh: {
+          title: "专注搜索入口",
+          subtitle: "无需推荐，直接输入关键词即可跳转到对应站点。",
+          addSearch: "+ 添加自定义搜索",
+          remove: "移除",
+          reset: "恢复默认",
+          promptName: "请输入搜索工具名称",
+          promptUrl: "请输入搜索地址前缀（以 https:// 开头）"
+        }
+      };
+
+      const normalizeLang = (lang) => (lang === "zh" ? "zh" : "en");
+      const placeholderByLang = (label, lang) => (
+        lang === "zh" ? `输入关键词，去${label}` : `Type keywords to search ${label}`
+      );
+      const buttonByLang = (label, lang) => (
+        lang === "zh" ? `跳转${label}` : `Search ${label}`
+      );
+
+      let currentLanguage = normalizeLang(localStorage.getItem(LANGUAGE_KEY) || "en");
 
       const attachSubmit = (form) => {
         form.addEventListener("submit", (event) => {
@@ -296,7 +344,7 @@
         const closeButton = document.createElement("button");
         closeButton.type = "button";
         closeButton.className = "close-btn";
-        closeButton.setAttribute("aria-label", "移除");
+        closeButton.setAttribute("aria-label", copy[currentLanguage].remove);
         closeButton.textContent = "×";
         closeButton.addEventListener("click", () => {
           card.remove();
@@ -315,13 +363,13 @@
         const input = document.createElement("input");
         input.type = "text";
         input.name = "q";
-        input.placeholder = `输入关键词，去${label}`;
+        input.placeholder = placeholderByLang(label, currentLanguage);
         input.autocomplete = "off";
         input.required = true;
 
         const button = document.createElement("button");
         button.type = "submit";
-        button.textContent = `跳转${label}`;
+        button.textContent = buttonByLang(label, currentLanguage);
 
         form.appendChild(input);
         form.appendChild(button);
@@ -331,6 +379,36 @@
 
         attachSubmit(form);
         return card;
+      };
+
+      const applyLanguage = (lang) => {
+        currentLanguage = normalizeLang(lang);
+        localStorage.setItem(LANGUAGE_KEY, currentLanguage);
+        const localeCopy = copy[currentLanguage];
+
+        document.documentElement.lang = currentLanguage === "zh" ? "zh-CN" : "en";
+        document.title = localeCopy.title;
+        document.querySelector("#title-text").textContent = localeCopy.title;
+        document.querySelector("#subtitle-text").textContent = localeCopy.subtitle;
+        document.querySelector("#add-search").textContent = localeCopy.addSearch;
+
+        const resetButton = document.querySelector("#reset-default");
+        resetButton.setAttribute("aria-label", localeCopy.reset);
+        resetButton.setAttribute("title", localeCopy.reset);
+
+        document.querySelectorAll(".card").forEach((card) => {
+          const label = card.querySelector(".chip")?.textContent?.trim();
+          if (!label) return;
+          const close = card.querySelector(".close-btn");
+          const input = card.querySelector("input[name='q']");
+          const submit = card.querySelector("button[type='submit']");
+          if (close) close.setAttribute("aria-label", localeCopy.remove);
+          if (input) input.placeholder = placeholderByLang(label, currentLanguage);
+          if (submit) submit.textContent = buttonByLang(label, currentLanguage);
+        });
+
+        const switcher = document.querySelector("#language-switch");
+        if (switcher) switcher.value = currentLanguage;
       };
 
       document.querySelectorAll("form[data-target]").forEach(attachSubmit);
@@ -367,9 +445,9 @@
       const addButton = document.querySelector("#add-search");
       if (addButton && grid) {
         addButton.addEventListener("click", () => {
-          const label = window.prompt("请输入搜索工具名称");
+          const label = window.prompt(copy[currentLanguage].promptName);
           if (!label) return;
-          const base = window.prompt("请输入搜索地址前缀（以 https:// 开头）");
+          const base = window.prompt(copy[currentLanguage].promptUrl);
           if (!base || !base.startsWith("http")) return;
 
           const engine = { id: createId(), label, base };
@@ -384,10 +462,20 @@
       const resetButton = document.querySelector("#reset-default");
       if (resetButton) {
         resetButton.addEventListener("click", () => {
+          localStorage.removeItem(LANGUAGE_KEY);
           localStorage.removeItem(STORAGE_KEY);
           window.location.reload();
         });
       }
+
+      const languageSwitch = document.querySelector("#language-switch");
+      if (languageSwitch) {
+        languageSwitch.addEventListener("change", (event) => {
+          applyLanguage(event.target.value);
+        });
+      }
+
+      applyLanguage(currentLanguage);
     </script>
   </body>
 </html>
